@@ -1,0 +1,93 @@
+name: openwrt-25.12-gcc13
+
+# 生成 gcc 13 的工具链缓存, 上传到本仓库 release tag: openwrt-25.12
+# 产物: toolchain_<libc>_<arch>_gcc-13[_ccache].tar.zst
+# 使用方: MinimaxFlora/ZeroWrt 的 build.sh (BUILD_FAST=y)
+#
+# 触发方式:
+#   1) 推送到本文件 (含首次 push 本仓库)  -> 自动重编 gcc 13
+#   2) Actions 页面手动 Run workflow      -> 随时补编
+on:
+  push:
+    paths:
+      - '.github/workflows/openwrt-25.12-build-toolchain-gcc13.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.model }}-${{ matrix.libc }}-${{ matrix.tools }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    # 同一版本的同一变体串行, 避免连续两次 push 互相覆盖
+    concurrency:
+      group: toolchain-25.12-gcc13-${{ matrix.model }}-${{ matrix.tools }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        model:
+          - x86_64
+        tag:
+          - type: release
+            version: openwrt-25.12
+        libc:
+          - musl
+        tools:
+          - noccache
+          - ccache
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+    - name: Set build env
+      run: |
+        sudo timedatectl set-timezone 'Asia/Shanghai'
+        sudo mkdir -p /builder
+        sudo chown -R "$(id -un):$(id -gn)" /builder
+        echo "WORKDIR=/builder" >> "$GITHUB_ENV"
+        git config --global user.name 'actions'
+        git config --global user.email 'action@github.com'
+
+    - name: Show system
+      run: |
+        lscpu | head -20
+        free -h
+        df -Th /
+        uname -a
+
+    - name: Free disk space
+      uses: MinimaxFlora/actions@free-disk
+      with:
+        build-mount-path: /builder
+
+    - name: Build System Setup
+      uses: MinimaxFlora/actions@openwrt-build-setup
+
+    - name: Install LLVM
+      uses: MinimaxFlora/actions@install-llvm
+
+    - name: Compile toolchain
+      working-directory: /builder
+      run: |
+        [ "${{ matrix.libc }}" = "glibc" ] && export ENABLE_GLIBC=y
+        [ "${{ matrix.tools }}" = "ccache" ] && export ENABLE_CCACHE=y
+
+        BUILD_TOOLCHAIN=y ENABLE_LTO=y ENABLE_BPF=y ENABLE_MOLD=y USE_GCC13=y \
+          bash <(curl -fsS https://raw.githubusercontent.com/MinimaxFlora/ZeroWrt/official/zerowrt/build.sh) \
+            ${{ matrix.tag.type }} ${{ matrix.model }}
+
+    - name: Upload toolchain cache
+      uses: ncipollo/release-action@v1
+      with:
+        name: ${{ matrix.tag.version }}
+        tag: ${{ matrix.tag.version }}
+        commit: ${{ github.ref_name }}
+        allowUpdates: true
+        replacesArtifacts: true
+        artifactErrorsFailBuild: false
+        token: ${{ secrets.GITHUB_TOKEN }}
+        artifacts: ${{ env.WORKDIR }}/openwrt/toolchain-cache/*
