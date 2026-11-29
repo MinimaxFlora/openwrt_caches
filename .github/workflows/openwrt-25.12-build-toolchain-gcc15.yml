@@ -71,7 +71,7 @@ jobs:
     - name: Install LLVM
       uses: MinimaxFlora/actions@install-llvm
 
-    - name: Compile toolchain
+    - name: Compile Toolchain
       working-directory: /builder
       run: |
         [ "${{ matrix.libc }}" = "glibc" ] && export ENABLE_GLIBC=y
