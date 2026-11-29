@@ -1,4 +1,5 @@
 name: openwrt-25.12-gcc13
+# 2026-11-30: ZeroWrt 的 build.sh 新增 generic-25.12 补丁与 apk 签名密钥, 重建缓存
 
 # 生成 gcc 13 的工具链缓存, 上传到本仓库 release tag: openwrt-25.12
 # 产物: toolchain_<libc>_<arch>_gcc-13[_ccache].tar.zst
