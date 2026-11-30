@@ -82,7 +82,7 @@ jobs:
             ${{ matrix.tag.type }} ${{ matrix.model }}
 
     - name: Upload toolchain cache
-      uses: ncipollo/release-action@v1
+      uses: ncipollo/release-action@v1.21.0
       with:
         name: ${{ matrix.tag.version }}
         tag: ${{ matrix.tag.version }}
